@@ -1,0 +1,9 @@
+FROM golang:1.27-alpine
+
+RUN apk add --no-cache git
+
+RUN go install github.com/air-verse/air@latest
+
+ENV GOTOOLCHAIN=auto
+
+CMD ["air", "-c", ".air.toml"]

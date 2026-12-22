@@ -12,11 +12,15 @@ import (
 	"strings"
 	"time"
 
+	controller "analytics/internal/controller"
+	"analytics/internal/model"
+
 	"github.com/amacneil/dbmate/v2/pkg/dbmate"
 	_ "github.com/amacneil/dbmate/v2/pkg/driver/postgres"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
+	"github.com/joho/godotenv"
 	_ "github.com/lib/pq"
 )
 
@@ -33,12 +37,12 @@ func getDBConnection(connectionString string) (*sql.DB, error) {
 	return db, nil
 }
 
-type EventRequest struct {
-	EventType string `json:"eventType"`
-	URL       string `json:"url"`
-	Referrer  string `json:"referrer"`
-	SessionID string `json:"sessionId"`
-}
+// type EventRequest struct {
+// 	EventType string `json:"eventType"`
+// 	URL       string `json:"url"`
+// 	Referrer  string `json:"referrer"`
+// 	SessionID string `json:"sessionId"`
+// }
 
 //go:embed db/migrations/*.sql
 var fs embed.FS
@@ -46,7 +50,11 @@ var fs embed.FS
 //go:embed tracker/tracker.js
 var trackerFS embed.FS
 func main() {
-	dbString := os.Getenv("DATABASE_URI")
+	if err := godotenv.Load(".env"); err != nil {
+        log.Printf("warning: .env not loaded: %v", err)
+    }
+
+	dbString := os.Getenv("DATABASE_DSN")
 
 	if dbString == "" {
 		log.Fatal("DATABASE_URI environment variable not set")
@@ -78,7 +86,7 @@ func main() {
 		panic(err)
 	}
 
-	connectionString := os.Getenv("DATABASE_URI")
+	connectionString := os.Getenv("DATABASE_DSN")
 
 	if connectionString == "" {
 		log.Fatal("TIMESCALE_URI environment variable not set")
@@ -95,10 +103,9 @@ func main() {
 	router := chi.NewRouter()
 	router.Use(middleware.Logger)
 	router.Use(cors.Handler(cors.Options{
-		AllowOriginFunc: func(r *http.Request, origin string) bool {
-			return strings.HasSuffix(origin, ".ddev.site")
-		},
-  		AllowedOrigins:   []string{"https://*", "http://*"},
+		AllowedOrigins: []string{
+	        "http://localhost:4200",
+	    },
    		AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
         AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "X-CSRF-Token"},
         ExposedHeaders:   []string{"Link"},
@@ -106,16 +113,39 @@ func main() {
         MaxAge:           300,
 	}))
 
+	projects := controller.NewProjectController(db)
+	events := controller.NewEventController(db)
+
+
+	router.Route("/api", func(r chi.Router) {
+		r.Mount("/projects", projects.Routes())
+		r.Mount(("/events"), events.Routes())
+	})
+
  	router.Get("/", func(w http.ResponseWriter, r *http.Request) {
-        w.Write([]byte("Hello World!"))
+  		w.Header().Set("Content-Type", "application/json")
+    	w.WriteHeader(http.StatusOK)
+
+        _ = json.NewEncoder(w).Encode(map[string]string{
+            "message": "Hello World :D n !",
+        })
     })
 
   	router.Get("/tracker.js", func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFileFS(w, r, trackerFS,  "tracker/tracker.js")
 	})
 
+   router.Post("/api/register", func(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+
+    _ = json.NewEncoder(w).Encode(map[string]string{
+        "message": "Register here!",
+    })
+   })
+
   	router.Post("/api/events", func(w http.ResponseWriter, r *http.Request) {
- 		var event EventRequest
+ 		var event model.EventRequest
 
 		if err := json.NewDecoder(r.Body).Decode(&event); err != nil {
 			http.Error(w, "invalid JSON", http.StatusBadRequest)
@@ -166,5 +196,9 @@ func main() {
 		w.WriteHeader(http.StatusNoContent)
    	})
 
-	http.ListenAndServe(":3000", router)
+   log.Println("Starting server on :3000")
+
+   if err := http.ListenAndServe(":3000", router); err != nil {
+       log.Fatalf("server failed: %v", err)
+   }
 }

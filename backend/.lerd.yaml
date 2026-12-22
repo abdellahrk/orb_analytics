@@ -1,0 +1,8 @@
+domains:
+  - analytics
+secured: true
+services:
+  - mailpit
+  - postgres-timescaledb
+container:
+  port: 3000
