@@ -9,11 +9,8 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"strings"
-	"time"
 
 	controller "analytics/internal/controller"
-	"analytics/internal/model"
 
 	"github.com/amacneil/dbmate/v2/pkg/dbmate"
 	_ "github.com/amacneil/dbmate/v2/pkg/driver/postgres"
@@ -104,7 +101,7 @@ func main() {
 	router.Use(middleware.Logger)
 	router.Use(cors.Handler(cors.Options{
 		AllowedOrigins: []string{
-	        "http://localhost:4200",
+	        "https://sajidin.test",
 	    },
    		AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
         AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "X-CSRF-Token"},
@@ -144,57 +141,57 @@ func main() {
     })
    })
 
-  	router.Post("/api/events", func(w http.ResponseWriter, r *http.Request) {
- 		var event model.EventRequest
-
-		if err := json.NewDecoder(r.Body).Decode(&event); err != nil {
-			http.Error(w, "invalid JSON", http.StatusBadRequest)
-			return
-		}
-
-		log.Printf(
-			"event type=%s url=%s referrer=%s session_id=%s user_agent=%s",
-			event.EventType,
-			event.URL,
-			event.Referrer,
-			event.SessionID,
-			r.UserAgent(),
-		)
-
-		log.Printf("ip: %v", strings.Split(r.RemoteAddr, ":")[0])
-		log.Printf("userAgent: %v", r.UserAgent())
-		log.Printf("date: %v", time.Now().Nanosecond())
-
-		statusCode := http.StatusOK
-
-		_, err := db.Exec(`
-			INSERT INTO events (
-				event_type,
-				url,
-				referrer,
-				user_agent,
-				session_id,
-				time,
-				status_code
-			)
-			VALUES ($1, $2, $3, $4, $5, NOW(), $6)
-		`,
-			event.EventType,
-			event.URL,
-			event.Referrer,
-			r.UserAgent(),
-			event.SessionID,
-			statusCode,
-		)
-
-		if err != nil {
-			log.Printf("failed to insert event: %v", err)
-			http.Error(w, "failed to store event", http.StatusInternalServerError)
-			return
-		}
-
-		w.WriteHeader(http.StatusNoContent)
-   	})
+//   	router.Post("/api/events", func(w http.ResponseWriter, r *http.Request) {
+//  		var event model.EventRequest
+//
+// 		if err := json.NewDecoder(r.Body).Decode(&event); err != nil {
+// 			http.Error(w, "invalid JSON", http.StatusBadRequest)
+// 			return
+// 		}
+//
+// 		log.Printf(
+// 			"event type=%s url=%s referrer=%s session_id=%s user_agent=%s",
+// 			event.EventType,
+// 			event.URL,
+// 			event.Referrer,
+// 			event.SessionID,
+// 			r.UserAgent(),
+// 		)
+//
+// 		log.Printf("ip: %v", strings.Split(r.RemoteAddr, ":")[0])
+// 		log.Printf("userAgent: %v", r.UserAgent())
+// 		log.Printf("date: %v", time.Now().Nanosecond())
+//
+// 		statusCode := http.StatusOK
+//
+// 		_, err := db.Exec(`
+// 			INSERT INTO events (
+// 				event_type,
+// 				url,
+// 				referrer,
+// 				user_agent,
+// 				session_id,
+// 				time,
+// 				status_code
+// 			)
+// 			VALUES ($1, $2, $3, $4, $5, NOW(), $6)
+// 		`,
+// 			event.EventType,
+// 			event.URL,
+// 			event.Referrer,
+// 			r.UserAgent(),
+// 			event.SessionID,
+// 			statusCode,
+// 		)
+//
+// 		if err != nil {
+// 			log.Printf("failed to insert event: %v", err)
+// 			http.Error(w, "failed to store event", http.StatusInternalServerError)
+// 			return
+// 		}
+//
+// 		w.WriteHeader(http.StatusNoContent)
+//    	})
 
    log.Println("Starting server on :3000")
 

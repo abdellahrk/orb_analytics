@@ -29,7 +29,29 @@ func (c *ProjectController) Routes() chi.Router {
 
 func (c *ProjectController) List(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
-	w.Write([]byte("ok"))
+	rows, err := c.db.Query("SELECT * FROM projects")
+
+	if err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+
+	defer rows.Close()
+
+	var projects []model.Project
+
+	for rows.Next() {
+		var project model.Project
+		if err := rows.Scan(&project.ID, &project.Name, &project.PublicKey, &project.CreatedAt); err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+
+		projects = append(projects, project)
+	}
+
+	json.NewEncoder(w).Encode(projects)
+
 	w.WriteHeader(http.StatusOK)
 }
 
@@ -64,6 +86,20 @@ func (c *ProjectController) Create(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		log.Printf("create project: %v", err)
 		http.Error(w, "could not create project", http.StatusInternalServerError)
+		return
+	}
+
+	var projectId string
+	err = c.db.QueryRow(`
+		INSERT INTO project_keys (project_id, public_key)
+		VALUES ($1, $2)
+		RETURNING id
+	`, project.ID, projectKey).Scan(&projectId)
+
+
+	if err != nil {
+		log.Printf("create project: %v", err)
+		http.Error(w, "could not create project key", http.StatusInternalServerError)
 		return
 	}
 

@@ -6,5 +6,4 @@ type NewEvent struct {
 	Referrer  string `json:"referrer"`
 	SessionID string `json:"sessionId"`
 	PublicKey string `json:"publicKey"`
-	// Properties map[string]any `json:"properties"`
 }

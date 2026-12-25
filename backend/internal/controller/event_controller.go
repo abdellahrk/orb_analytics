@@ -4,6 +4,7 @@ import (
 	"analytics/internal/dto"
 	"database/sql"
 	"encoding/json"
+	"log"
 	"net/http"
 	"strings"
 
@@ -89,6 +90,9 @@ func (c *EventController) Create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusCreated)
-	w.Write([]byte( eventID))
-
+	if err = json.NewEncoder(w).Encode(map[string]string {
+		"id": eventID,
+	}); err != nil {
+		log.Printf("failed to encode response: %v", err)
+	}
 }
